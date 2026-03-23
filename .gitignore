@@ -1,0 +1,11 @@
+node_modules/
+data/
+uploads/
+reports/
+*.db
+.env
+seed-*.js
+update-*.js
+*.pdf
+*.xlsx
+*.dwg

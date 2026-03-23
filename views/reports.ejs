@@ -1,0 +1,174 @@
+<div class="page-header">
+  <h1>Reports</h1>
+</div>
+
+<!-- Filter Bar -->
+<div class="card filter-bar" style="margin-bottom: 1.5rem;">
+  <div class="filter-row">
+    <div class="filter-group">
+      <label for="rpt-filter-vessel">Filter by Vessel</label>
+      <select id="rpt-filter-vessel" onchange="filterReports()">
+        <option value="all">All Vessels</option>
+        <% for (const v of vessels) { %>
+          <option value="<%= v.id %>"><%= v.name %></option>
+        <% } %>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="rpt-filter-format">Format</label>
+      <select id="rpt-filter-format" onchange="filterReports()">
+        <option value="all">All Formats</option>
+        <option value="excel">Excel (.xlsx)</option>
+        <option value="word">Word (.docx)</option>
+      </select>
+    </div>
+    <div class="filter-group" style="align-self:flex-end;">
+      <button class="btn btn-sm" onclick="resetReportFilters()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Vessel Overview Cards -->
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+  <h2 style="margin:0;">Vessel Overview</h2>
+  <a href="/reports/all" class="btn btn-primary">View All Vessels Report</a>
+</div>
+<div class="vessel-grid" style="margin-bottom: 2rem;">
+  <% for (const vs of vesselSummaries) { %>
+    <div class="card vessel-card vessel-overview-card" data-vessel-id="<%= vs.id %>">
+      <div class="card-header">
+        <h3><a href="/reports/vessel/<%= vs.id %>"><%= vs.name %></a></h3>
+        <span class="badge badge-<%= vs.progress === 100 ? 'success' : vs.progress > 0 ? 'warning' : 'default' %>"><%= vs.progress %>%</span>
+      </div>
+      <div class="progress-bar-container">
+        <div class="progress-bar" style="width: <%= vs.progress %>%"></div>
+      </div>
+      <div class="vessel-overview-stats">
+        <span class="cnt cnt-pass" title="Pass">P: <%= vs.pass %></span>
+        <span class="cnt cnt-fail" title="Fail">F: <%= vs.fail %></span>
+        <span class="cnt cnt-ip" title="In Progress">IP: <%= vs.in_progress %></span>
+        <span class="cnt cnt-pend" title="Pending">Pnd: <%= vs.pending %></span>
+      </div>
+      <div class="card-footer">
+        <span class="text-sm"><%= vs.zoneCount %> zones &middot; <%= vs.total %> checkpoints</span>
+      </div>
+      <div class="card-actions">
+        <a href="/reports/vessel/<%= vs.id %>" class="btn btn-sm" style="flex:1;text-align:center;">View Details</a>
+        <a href="/vessels/<%= vs.id %>/pdf-view" class="btn btn-sm" style="flex:1;text-align:center;">PDF View</a>
+        <a href="/analytics/<%= vs.id %>" class="btn btn-sm" style="flex:1;text-align:center;">Graph</a>
+      </div>
+    </div>
+  <% } %>
+</div>
+
+<!-- Export Report -->
+<div class="card" style="margin-bottom: 2rem;">
+  <h3>Export Report</h3>
+  <form method="POST" action="/reports/generate" style="display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-end;">
+    <div class="form-group" style="margin-bottom:0; min-width:180px;">
+      <label for="vessel_id">Vessel</label>
+      <select name="vessel_id" id="vessel_id" required>
+        <option value="">Select a vessel...</option>
+        <option value="all">All Vessels (Combined)</option>
+        <% for (const v of vessels) { %>
+          <option value="<%= v.id %>"><%= v.name %></option>
+        <% } %>
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0; min-width:130px;">
+      <label for="format">Format</label>
+      <select name="format" id="format" required>
+        <option value="excel">Excel (.xlsx)</option>
+        <option value="word">Word (.docx)</option>
+        <option value="both">Both</option>
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0; min-width:170px;">
+      <label for="from_date">From Date/Time</label>
+      <input type="datetime-local" name="from_date" id="from_date" style="padding:0.4rem 0.5rem;">
+    </div>
+    <div class="form-group" style="margin-bottom:0; min-width:170px;">
+      <label for="to_date">To Date/Time</label>
+      <input type="datetime-local" name="to_date" id="to_date" style="padding:0.4rem 0.5rem;">
+    </div>
+    <button type="submit" class="btn btn-primary" style="height:fit-content;">Generate Report</button>
+  </form>
+  <small class="text-muted" style="display:block; margin-top:0.5rem;">Leave dates empty for all-time report. "All Vessels" generates a combined Excel with grand summary.</small>
+</div>
+
+<!-- Generated Reports List -->
+<h2>Generated Reports <span id="reportCount" class="text-muted text-sm"></span></h2>
+<% if (reports.length === 0) { %>
+  <div class="empty-state">
+    <p>No reports generated yet. Use the form above to create one.</p>
+  </div>
+<% } else { %>
+  <table class="data-table" id="reportsTable">
+    <thead>
+      <tr>
+        <th>Vessel</th>
+        <th>Format</th>
+        <th>Generated At</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const report of reports) { %>
+        <tr class="report-row" data-vessel-id="<%= report.vessel_id %>" data-format="<%= report.format %>">
+          <td><%= report.vessel_name %></td>
+          <td>
+            <span class="badge badge-<%= report.format === 'excel' ? 'success' : 'info' %>">
+              <%= report.format === 'excel' ? 'XLSX' : 'DOCX' %>
+            </span>
+          </td>
+          <td><%= new Date(report.generated_at).toLocaleString() %></td>
+          <td>
+            <a href="/reports/<%= report.id %>/download" class="btn btn-sm btn-primary">Download</a>
+            <% if (user.role === 'admin') { %>
+              <form method="POST" action="/reports/<%= report.id %>/delete" style="display:inline" onsubmit="return confirm('Delete this report?')">
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
+<% } %>
+
+<script>
+function filterReports() {
+  const vesselFilter = document.getElementById('rpt-filter-vessel').value;
+  const formatFilter = document.getElementById('rpt-filter-format').value;
+
+  // Filter vessel overview cards
+  document.querySelectorAll('.vessel-overview-card').forEach(card => {
+    const vid = card.dataset.vesselId;
+    card.style.display = (vesselFilter === 'all' || vid === vesselFilter) ? '' : 'none';
+  });
+
+  // Filter generated reports table
+  let shown = 0, total = 0;
+  document.querySelectorAll('.report-row').forEach(row => {
+    total++;
+    const matchVessel = vesselFilter === 'all' || row.dataset.vesselId === vesselFilter;
+    const matchFormat = formatFilter === 'all' || row.dataset.format === formatFilter;
+    const visible = matchVessel && matchFormat;
+    row.style.display = visible ? '' : 'none';
+    if (visible) shown++;
+  });
+
+  const countEl = document.getElementById('reportCount');
+  if (vesselFilter !== 'all' || formatFilter !== 'all') {
+    countEl.textContent = '(showing ' + shown + ' of ' + total + ')';
+  } else {
+    countEl.textContent = '';
+  }
+}
+
+function resetReportFilters() {
+  document.getElementById('rpt-filter-vessel').value = 'all';
+  document.getElementById('rpt-filter-format').value = 'all';
+  filterReports();
+}
+</script>

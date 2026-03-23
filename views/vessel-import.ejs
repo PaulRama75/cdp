@@ -1,0 +1,35 @@
+<div class="page-header">
+  <h1>Import Vessel Document</h1>
+  <a href="/dashboard" class="btn btn-outline">Back to Dashboard</a>
+</div>
+
+<div class="card" style="max-width: 600px;">
+  <form method="POST" action="/vessels/import" enctype="multipart/form-data">
+    <div class="form-group">
+      <label for="name">Vessel Name *</label>
+      <input type="text" id="name" name="name" required placeholder="e.g., Coke Drum #1 - Unit 42">
+    </div>
+
+    <div class="form-group">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="3" placeholder="Optional description or notes about this vessel"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label for="pdf">Vessel PDF Document *</label>
+      <input type="file" id="pdf" name="pdf" accept=".pdf" required>
+      <small class="text-muted">Upload the vessel inspection PDF (max 50MB)</small>
+    </div>
+
+    <div class="info-box">
+      <strong>What happens after import:</strong>
+      <ul>
+        <li>The vessel will be split into 6 drum zones: Top Head, Upper Shell, Middle Shell, Lower Shell, Bottom Head, Skirt</li>
+        <li>Each zone gets 11 inspection checkpoints (Internal NDE, External NDE, Repairs)</li>
+        <li>Inspectors can then update checkpoint status for each zone</li>
+      </ul>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-full">Import Vessel</button>
+  </form>
+</div>

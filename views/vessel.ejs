@@ -1,0 +1,49 @@
+<div class="page-header">
+  <div>
+    <h1><%= vessel.name %></h1>
+    <% if (vessel.description) { %><p class="text-muted"><%= vessel.description %></p><% } %>
+    <p class="text-sm text-muted">Imported by <%= vessel.imported_by_name || 'Unknown' %> on <%= new Date(vessel.created_at).toLocaleString() %></p>
+  </div>
+  <div class="header-actions">
+    <a href="/vessels/<%= vessel.id %>/pdf-view" class="btn btn-primary">PDF View</a>
+    <a href="/analytics/<%= vessel.id %>" class="btn btn-primary">Graph View</a>
+    <% if (user.role === 'admin') { %><a href="/vessels/<%= vessel.id %>/setup" class="btn btn-outline">Setup</a><% } %>
+    <a href="/dashboard" class="btn btn-outline">Back</a>
+  </div>
+</div>
+
+<h2>Drum Zones (<%= zones.length %>)</h2>
+
+<div class="vessel-grid">
+<% for (const zone of zones) { %>
+  <div class="card zone-card-mini">
+    <div class="card-header">
+      <h3><% if (zone.isParent) { %><%= zone.name %><% } else { %><a href="/zones/<%= zone.id %>"><%= zone.name %></a><% } %><% if (zone.pdf_path) { %> <span title="PDF attached" style="color:var(--primary-light);font-size:0.8rem;">PDF</span><% } %></h3>
+      <span class="badge badge-<%= zone.progress === 100 ? 'success' : zone.progress > 0 ? 'warning' : 'default' %>"><%= zone.progress %>%</span>
+    </div>
+    <div class="progress-bar-container">
+      <div class="progress-bar" style="width: <%= zone.progress %>%"></div>
+    </div>
+    <div class="card-footer">
+      <span class="text-sm"><%= zone.isParent ? zone.completedCheckpoints : zone.completedCheckpoints %>/<%= zone.totalCheckpoints %> checkpoints</span>
+      <% if (zone.isParent) { %><span class="text-sm text-muted"><%= zone.children.length %> sub-sections</span><% } %>
+    </div>
+    <div class="card-actions">
+      <% if (zone.isParent && zone.children.length > 0) { %>
+        <a href="/zones/<%= zone.children[0].id %>" class="btn btn-sm" style="flex:1;text-align:center">
+          <%= user.role === 'viewer' ? 'View' : 'Inspect / Update' %>
+        </a>
+      <% } else if (!zone.isParent) { %>
+        <a href="/zones/<%= zone.id %>" class="btn btn-sm" style="flex:1;text-align:center">
+          <%= user.role === 'viewer' ? 'View' : 'Inspect / Update' %>
+        </a>
+      <% } %>
+      <% if (user.role === 'admin') { %>
+        <form method="POST" action="/zones/<%= zone.id %>/delete" style="display:inline" onsubmit="return confirm('Delete &quot;<%= zone.name %>&quot;<%= zone.isParent ? ' and ALL sub-sections' : '' %>?')">
+          <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+<% } %>
+</div>

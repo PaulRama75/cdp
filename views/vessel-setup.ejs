@@ -1,0 +1,164 @@
+<div class="page-header">
+  <div>
+    <h1>Setup: <%= vessel.name %></h1>
+    <p class="text-muted">Manage zones, sub-sections, and structure for this vessel</p>
+  </div>
+  <div class="header-actions">
+    <a href="/vessels/<%= vessel.id %>" class="btn btn-primary">Back to Vessel</a>
+    <a href="/dashboard" class="btn btn-outline">Dashboard</a>
+  </div>
+</div>
+
+<!-- Add Section / Sub-Section -->
+<div class="card add-section-card">
+  <h3>Add Section / Sub-Section</h3>
+  <form id="addSectionForm" method="POST" action="/vessels/<%= vessel.id %>/add-section" class="add-section-form">
+    <div class="add-section-row">
+      <select id="parentZoneSelect" style="min-width:180px;" onchange="updateSectionForm()">
+        <option value="">New Top-Level Section</option>
+        <% for (const zone of zones) { %>
+          <option value="<%= zone.id %>">Sub-section of: <%= zone.name %></option>
+        <% } %>
+      </select>
+      <input type="text" id="sectionNameInput" name="zone_name" placeholder="Enter section name (e.g., R1, Transition Ring)" required>
+      <button type="submit" class="btn btn-primary" id="addSectionBtn">+ Add Section</button>
+    </div>
+    <small class="text-muted" id="sectionHint">Creates a new top-level section</small>
+  </form>
+</div>
+<script>
+function updateSectionForm() {
+  var sel = document.getElementById('parentZoneSelect');
+  var form = document.getElementById('addSectionForm');
+  var input = document.getElementById('sectionNameInput');
+  var btn = document.getElementById('addSectionBtn');
+  var hint = document.getElementById('sectionHint');
+  var parentId = sel.value;
+  if (parentId) {
+    var parentName = sel.options[sel.selectedIndex].text.replace('Sub-section of: ', '');
+    form.action = '/vessels/<%= vessel.id %>/zones/' + parentId + '/add-subsection';
+    input.name = 'sub_section_name';
+    input.placeholder = 'Enter sub-section name (e.g., ' + parentName + '.1, ' + parentName + '.VS1)';
+    btn.textContent = '+ Add Sub-Section';
+    hint.textContent = 'Creates a sub-section under ' + parentName;
+  } else {
+    form.action = '/vessels/<%= vessel.id %>/add-section';
+    input.name = 'zone_name';
+    input.placeholder = 'Enter section name (e.g., R1, Transition Ring)';
+    btn.textContent = '+ Add Section';
+    hint.textContent = 'Creates a new top-level section';
+  }
+}
+</script>
+
+<!-- Add Custom Checkpoint -->
+<div class="card add-section-card">
+  <form method="POST" action="/vessels/<%= vessel.id %>/add-checkpoint" class="add-section-form">
+    <h3>Add Custom Checkpoint (applies to all leaf zones)</h3>
+    <div class="add-section-row">
+      <select name="checkpoint_category" required style="min-width:160px;">
+        <option value="">Select Category</option>
+        <option value="internal">Internal NDE</option>
+        <option value="external">External NDE</option>
+        <option value="repairs">Repairs</option>
+      </select>
+      <input type="text" name="checkpoint_name" placeholder="Checkpoint name" required>
+      <button type="submit" class="btn btn-primary">+ Add Checkpoint</button>
+    </div>
+  </form>
+</div>
+
+<!-- Replace PDF -->
+<div class="card add-section-card">
+  <form method="POST" action="/vessels/<%= vessel.id %>/replace-pdf" enctype="multipart/form-data" class="add-section-form">
+    <h3>Replace PDF</h3>
+    <div class="add-section-row">
+      <input type="file" name="pdf" accept=".pdf" required style="flex:1;">
+      <button type="submit" class="btn btn-primary" onclick="return confirm('Replace the current PDF for this vessel?')">Upload New PDF</button>
+    </div>
+    <small class="text-muted">Current PDF: <%= vessel.pdf_path ? vessel.pdf_path : 'No PDF attached' %></small>
+  </form>
+</div>
+
+<h2>Zone Structure (<%= zones.length %> zones)</h2>
+
+<div class="setup-zone-list">
+  <% for (const zone of zones) { %>
+    <div class="card setup-zone-item">
+      <div class="setup-zone-header">
+        <div class="setup-zone-info">
+          <span class="setup-zone-icon"><%= zone.isParent ? '[+]' : '[-]' %></span>
+          <h3><%= zone.name %></h3>
+          <span class="badge badge-<%= zone.progress === 100 ? 'success' : zone.progress > 0 ? 'warning' : 'default' %>"><%= zone.progress %>%</span>
+          <% if (zone.isParent) { %>
+            <span class="text-muted text-sm">(<%= zone.children.length %> sub-sections, <%= zone.totalCheckpoints %> checkpoints)</span>
+          <% } else { %>
+            <span class="text-muted text-sm">(<%= zone.totalCheckpoints %> checkpoints)</span>
+          <% } %>
+        </div>
+        <div class="setup-zone-actions">
+          <!-- Rename -->
+          <button class="btn btn-sm btn-outline" onclick="toggleRename('zone-<%= zone.id %>')">Rename</button>
+          <!-- Delete -->
+          <form method="POST" action="/zones/<%= zone.id %>/delete" style="display:inline" onsubmit="return confirm('Delete &quot;<%= zone.name %>&quot;<%= zone.isParent ? ' and ALL its sub-sections' : '' %>?')">
+            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Rename form (hidden) -->
+      <div class="setup-rename-form" id="zone-<%= zone.id %>" style="display:none;">
+        <form method="POST" action="/zones/<%= zone.id %>/rename" class="add-section-row" style="margin-top:0.75rem;">
+          <input type="text" name="new_name" value="<%= zone.name %>" required>
+          <button type="submit" class="btn btn-sm btn-primary">Save</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="toggleRename('zone-<%= zone.id %>')">Cancel</button>
+        </form>
+      </div>
+
+      <!-- Add sub-section form -->
+      <div class="setup-add-sub" style="margin-top:0.75rem;">
+        <form method="POST" action="/vessels/<%= vessel.id %>/zones/<%= zone.id %>/add-subsection" class="add-section-row">
+          <input type="text" name="sub_section_name" placeholder="Add sub-section (e.g., <%= zone.name %>.1, <%= zone.name %>.VS1)" required style="font-size:0.85rem;">
+          <button type="submit" class="btn btn-sm btn-primary">+ Sub-Section</button>
+        </form>
+      </div>
+
+      <% if (zone.isParent && zone.children.length > 0) { %>
+        <div class="setup-children" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid var(--border-color);">
+          <% for (const sub of zone.children) { %>
+            <div class="setup-sub-item">
+              <div class="setup-zone-info">
+                <span class="setup-sub-indent">&#8627;</span>
+                <span><%= sub.name %></span>
+                <span class="badge badge-<%= sub.progress === 100 ? 'success' : sub.progress > 0 ? 'warning' : 'default' %>" style="font-size:0.65rem;"><%= sub.progress %>%</span>
+                <span class="text-muted text-sm">(<%= sub.totalCheckpoints %> checkpoints)</span>
+              </div>
+              <div class="setup-zone-actions">
+                <a href="/zones/<%= sub.id %>" class="btn btn-sm btn-outline">Inspect</a>
+                <button class="btn btn-sm btn-outline" onclick="toggleRename('zone-<%= sub.id %>')">Rename</button>
+                <form method="POST" action="/zones/<%= sub.id %>/delete" style="display:inline" onsubmit="return confirm('Delete sub-section &quot;<%= sub.name %>&quot;?')">
+                  <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                </form>
+              </div>
+            </div>
+            <!-- Sub-section rename form (hidden) -->
+            <div class="setup-rename-form" id="zone-<%= sub.id %>" style="display:none;">
+              <form method="POST" action="/zones/<%= sub.id %>/rename" class="add-section-row" style="margin:0.5rem 0 0.5rem 1.5rem;">
+                <input type="text" name="new_name" value="<%= sub.name %>" required style="font-size:0.85rem;">
+                <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="toggleRename('zone-<%= sub.id %>')">Cancel</button>
+              </form>
+            </div>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<script>
+function toggleRename(id) {
+  const el = document.getElementById(id);
+  if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+</script>

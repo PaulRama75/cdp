@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %>Coke Drum Inspection Portal</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <% if (user) { %>
+  <nav class="navbar">
+    <div class="nav-brand">
+      <a href="/dashboard">Coke Drum Portal</a>
+    </div>
+    <div class="nav-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/analytics">Analytics</a>
+      <a href="/reports">Reports</a>
+      <% if (user.role === 'admin') { %>
+        <a href="/vessels/import">Import Vessel</a>
+        <a href="/admin/users">Users</a>
+        <a href="/admin/schedules">Schedules</a>
+      <% } %>
+    </div>
+    <div class="nav-user">
+      <span class="user-badge <%= user.role %>"><%= user.role %></span>
+      <span><%= user.full_name || user.username %></span>
+      <a href="/logout" class="btn btn-sm btn-outline">Logout</a>
+    </div>
+  </nav>
+  <% } %>
+
+  <main class="container">
+    <% if (typeof messages !== 'undefined') { %>
+      <% if (messages.success && messages.success.length) { %>
+        <div class="alert alert-success"><%= messages.success[0] %></div>
+      <% } %>
+      <% if (messages.error && messages.error.length) { %>
+        <div class="alert alert-error"><%= messages.error[0] %></div>
+      <% } %>
+    <% } %>
+
+    <%- body %>
+  </main>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

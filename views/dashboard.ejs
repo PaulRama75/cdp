@@ -1,0 +1,45 @@
+<div class="page-header">
+  <h1>Vessel Dashboard</h1>
+  <% if (user.role === 'admin') { %>
+    <a href="/vessels/import" class="btn btn-primary">+ Import Vessel</a>
+  <% } %>
+</div>
+
+<% if (vessels.length === 0) { %>
+  <div class="empty-state">
+    <h2>No Vessels Found</h2>
+    <p>Get started by importing a vessel PDF document.</p>
+    <% if (user.role === 'admin') { %>
+      <a href="/vessels/import" class="btn btn-primary">Import Your First Vessel</a>
+    <% } %>
+  </div>
+<% } else { %>
+  <div class="vessel-grid">
+    <% for (const vessel of vessels) { %>
+      <div class="card vessel-card">
+        <div class="card-header">
+          <h3><a href="/vessels/<%= vessel.id %>"><%= vessel.name %></a></h3>
+          <span class="badge"><%= vessel.zone_count %> zones</span>
+        </div>
+        <% if (vessel.description) { %>
+          <p class="text-muted"><%= vessel.description %></p>
+        <% } %>
+        <div class="progress-bar-container">
+          <div class="progress-bar" style="width: <%= vessel.total_checks > 0 ? Math.round((vessel.completed_checks / vessel.total_checks) * 100) : 0 %>%"></div>
+        </div>
+        <div class="card-footer">
+          <span class="text-sm"><%= vessel.completed_checks %>/<%= vessel.total_checks %> checkpoints complete</span>
+          <span class="text-sm text-muted">Imported: <%= new Date(vessel.created_at).toLocaleDateString() %></span>
+        </div>
+        <div class="card-actions">
+          <a href="/vessels/<%= vessel.id %>" class="btn btn-sm">View Details</a>
+          <% if (user.role === 'admin') { %>
+            <form method="POST" action="/vessels/<%= vessel.id %>/delete" style="display:inline" onsubmit="return confirm('Delete this vessel and all inspection data?')">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+    <% } %>
+  </div>
+<% } %>

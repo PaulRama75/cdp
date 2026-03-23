@@ -1,0 +1,351 @@
+<div class="page-header">
+  <div>
+    <h1>All Vessels — Inspection Report</h1>
+    <p class="text-sm text-muted">Combined inspection data across all vessels</p>
+  </div>
+  <div class="header-actions">
+    <a href="/reports" class="btn btn-outline">Back to Reports</a>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card filter-bar">
+  <div class="filter-row">
+    <div class="filter-group">
+      <label for="filter-vessel">Vessel</label>
+      <select id="filter-vessel" onchange="applyFilters()">
+        <option value="all">All Vessels</option>
+        <% for (const vd of vesselData) { %>
+          <option value="<%= vd.vessel.id %>"><%= vd.vessel.name %></option>
+        <% } %>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="filter-zone">Zone</label>
+      <select id="filter-zone" onchange="applyFilters()">
+        <option value="all">All Zones</option>
+        <% const allZoneNames = [...new Set(vesselData.flatMap(vd => vd.zones.map(z => z.name)))]; %>
+        <% for (const zn of allZoneNames) { %>
+          <option value="<%= zn %>"><%= zn %></option>
+        <% } %>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="filter-category">Category</label>
+      <select id="filter-category" onchange="applyFilters()">
+        <option value="all">All Categories</option>
+        <option value="internal">Internal NDE</option>
+        <option value="external">External NDE</option>
+        <option value="repairs">Repairs</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="filter-status">Status</label>
+      <select id="filter-status" onchange="applyFilters()">
+        <option value="all">All Statuses</option>
+        <option value="pass">Pass</option>
+        <option value="fail">Fail</option>
+        <option value="in_progress">In Progress</option>
+        <option value="pending">Pending</option>
+        <option value="na">N/A</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="filter-updater">Updated By</label>
+      <select id="filter-updater" onchange="applyFilters()">
+        <option value="all">All Users</option>
+        <option value="none">Not Yet Updated</option>
+        <% for (const u of updaters) { %>
+          <option value="<%= u %>"><%= u %></option>
+        <% } %>
+      </select>
+    </div>
+    <div class="filter-group" style="align-self:flex-end;">
+      <button class="btn btn-sm" onclick="resetFilters()">Reset Filters</button>
+    </div>
+  </div>
+  <div class="filter-results" id="filterResults"></div>
+</div>
+
+<!-- Grand Summary Stats -->
+<div class="stats-row" id="statsRow">
+  <div class="stat-card stat-total">
+    <div class="stat-value" id="stat-vessels"><%= vesselData.length %></div>
+    <div class="stat-label">Vessels</div>
+  </div>
+  <div class="stat-card stat-total">
+    <div class="stat-value" id="stat-total"><%= grandTotal %></div>
+    <div class="stat-label">Total Checkpoints</div>
+  </div>
+  <div class="stat-card stat-pass">
+    <div class="stat-value" id="stat-pass"><%= grandTotals.pass %></div>
+    <div class="stat-label">Passed</div>
+  </div>
+  <div class="stat-card stat-fail">
+    <div class="stat-value" id="stat-fail"><%= grandTotals.fail %></div>
+    <div class="stat-label">Failed</div>
+  </div>
+  <div class="stat-card stat-progress">
+    <div class="stat-value" id="stat-ip"><%= grandTotals.in_progress %></div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat-card stat-pending">
+    <div class="stat-value" id="stat-pending"><%= grandTotals.pending %></div>
+    <div class="stat-label">Pending</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" id="stat-pct" style="color: var(--primary-light);"><%= grandTotal > 0 ? Math.round((grandTotals.pass / grandTotal) * 100) : 0 %>%</div>
+    <div class="stat-label">Completion</div>
+  </div>
+</div>
+
+<!-- Vessel Summary Table -->
+<div class="card" style="margin-bottom: 1.5rem;" id="vesselSummaryCard">
+  <h3 style="margin-bottom: 1rem;">Vessel Summary</h3>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Vessel</th>
+        <th>Progress</th>
+        <th style="text-align:center">Pass</th>
+        <th style="text-align:center">Fail</th>
+        <th style="text-align:center">In Progress</th>
+        <th style="text-align:center">Pending</th>
+        <th style="text-align:center">N/A</th>
+        <th style="text-align:center">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const vd of vesselData) { %>
+        <tr class="vessel-summary-row" data-vessel-id="<%= vd.vessel.id %>">
+          <td><strong><a href="/reports/vessel/<%= vd.vessel.id %>"><%= vd.vessel.name %></a></strong></td>
+          <td style="min-width:120px;">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <div class="progress-bar-container" style="flex:1;margin:0;">
+                <div class="progress-bar" style="width:<%= vd.progress %>%"></div>
+              </div>
+              <span class="text-sm" style="font-weight:600;min-width:35px;"><%= vd.progress %>%</span>
+            </div>
+          </td>
+          <td style="text-align:center"><span class="status-badge status-pass"><%= vd.totals.pass %></span></td>
+          <td style="text-align:center"><span class="status-badge status-fail"><%= vd.totals.fail %></span></td>
+          <td style="text-align:center"><span class="status-badge status-in_progress"><%= vd.totals.in_progress %></span></td>
+          <td style="text-align:center"><span class="status-badge status-pending"><%= vd.totals.pending %></span></td>
+          <td style="text-align:center"><span class="status-badge status-na"><%= vd.totals.na %></span></td>
+          <td style="text-align:center"><strong><%= vd.totalCheckpoints %></strong></td>
+        </tr>
+      <% } %>
+    </tbody>
+    <tfoot>
+      <tr style="font-weight:700;border-top:2px solid var(--gray-200);">
+        <td>GRAND TOTALS</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:0.5rem;">
+            <div class="progress-bar-container" style="flex:1;margin:0;">
+              <div class="progress-bar" id="grandProgressBar" style="width:<%= grandTotal > 0 ? Math.round((grandTotals.pass/grandTotal)*100) : 0 %>%"></div>
+            </div>
+            <span class="text-sm" id="grandProgressPct" style="min-width:35px;"><%= grandTotal > 0 ? Math.round((grandTotals.pass/grandTotal)*100) : 0 %>%</span>
+          </div>
+        </td>
+        <td style="text-align:center"><span class="status-badge status-pass" id="grandPass"><%= grandTotals.pass %></span></td>
+        <td style="text-align:center"><span class="status-badge status-fail" id="grandFail"><%= grandTotals.fail %></span></td>
+        <td style="text-align:center"><span class="status-badge status-in_progress" id="grandIp"><%= grandTotals.in_progress %></span></td>
+        <td style="text-align:center"><span class="status-badge status-pending" id="grandPending"><%= grandTotals.pending %></span></td>
+        <td style="text-align:center"><span class="status-badge status-na" id="grandNa"><%= grandTotals.na %></span></td>
+        <td style="text-align:center"><strong id="grandAll"><%= grandTotal %></strong></td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+
+<!-- Detailed Per-Vessel Sections -->
+<% for (const vd of vesselData) { %>
+  <div class="vessel-block" data-vessel-id="<%= vd.vessel.id %>" style="margin-bottom: 2rem;">
+    <div class="card" style="margin-bottom: 0.5rem; background: linear-gradient(135deg, #1a2a3a, #2C3E50); color: #fff; padding: 1rem 1.5rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <h2 style="margin:0;color:#fff;"><%= vd.vessel.name %></h2>
+          <span style="font-size:0.85rem;opacity:0.85;">
+            <%= vd.progress %>% complete &mdash;
+            P:<%= vd.totals.pass %> F:<%= vd.totals.fail %> IP:<%= vd.totals.in_progress %> Pnd:<%= vd.totals.pending %> NA:<%= vd.totals.na %>
+            &mdash; <%= vd.zones.length %> zones, <%= vd.totalCheckpoints %> checkpoints
+          </span>
+        </div>
+        <div>
+          <a href="/reports/vessel/<%= vd.vessel.id %>" class="btn btn-sm" style="color:#fff;border-color:#fff;">View Detail</a>
+        </div>
+      </div>
+    </div>
+
+    <% for (const zone of vd.zones) { %>
+      <div class="card section-card zone-detail-section" data-vessel-id="<%= vd.vessel.id %>" data-zone-name="<%= zone.name %>" style="margin-bottom: 1rem;">
+        <div class="section-header" style="background: linear-gradient(135deg, #2C3E50, #34495E);">
+          <h3 style="margin:0;"><%= zone.name %></h3>
+          <span style="font-size:0.85rem;">
+            <%= zone.progress %>% &mdash;
+            P:<%= zone.counts.pass %> F:<%= zone.counts.fail %> IP:<%= zone.counts.in_progress %> Pnd:<%= zone.counts.pending %> NA:<%= zone.counts.na %>
+          </span>
+        </div>
+
+        <% const categories = [
+          { key: 'internal', label: 'Internal NDE', color: '#3498DB' },
+          { key: 'external', label: 'External NDE', color: '#27AE60' },
+          { key: 'repairs', label: 'Repairs', color: '#E74C3C' }
+        ]; %>
+
+        <% for (const cat of categories) { %>
+          <% const cps = zone.grouped[cat.key]; %>
+          <% if (cps.length > 0) { %>
+            <div class="category-section" data-category="<%= cat.key %>" style="padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--gray-100);">
+              <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+                <span style="width:10px;height:10px;border-radius:2px;background:<%= cat.color %>;display:inline-block;"></span>
+                <strong style="font-size:0.85rem;"><%= cat.label %></strong>
+              </div>
+              <table class="data-table" style="margin:0;">
+                <thead>
+                  <tr>
+                    <th>Checkpoint</th>
+                    <th>Status</th>
+                    <th>Notes</th>
+                    <th>Updated By</th>
+                    <th>Updated At</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% for (const cp of cps) { %>
+                    <tr class="checkpoint-row"
+                        data-status="<%= cp.status %>"
+                        data-category="<%= cp.category %>"
+                        data-vessel="<%= vd.vessel.id %>"
+                        data-zone-name="<%= zone.name %>"
+                        data-updater="<%= cp.updated_by_name || '' %>">
+                      <td><strong><%= cp.name %></strong></td>
+                      <td><span class="status-badge status-<%= cp.status %>"><%= cp.status.replace('_', ' ').toUpperCase() %></span></td>
+                      <td><%= cp.notes || '-' %></td>
+                      <td><%= cp.updated_by_name || '-' %></td>
+                      <td class="text-sm"><%= cp.updated_at ? new Date(cp.updated_at).toLocaleString() : '-' %></td>
+                    </tr>
+                  <% } %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+<% } %>
+
+<script>
+function applyFilters() {
+  const vesselFilter = document.getElementById('filter-vessel').value;
+  const zoneFilter = document.getElementById('filter-zone').value;
+  const catFilter = document.getElementById('filter-category').value;
+  const statusFilter = document.getElementById('filter-status').value;
+  const updaterFilter = document.getElementById('filter-updater').value;
+
+  const rows = document.querySelectorAll('.checkpoint-row');
+  const vesselBlocks = document.querySelectorAll('.vessel-block');
+  const zoneSections = document.querySelectorAll('.zone-detail-section');
+  const categorySections = document.querySelectorAll('.category-section');
+  const vesselSummaryRows = document.querySelectorAll('.vessel-summary-row');
+
+  let shown = 0, total = 0;
+  const filteredCounts = { pass: 0, fail: 0, pending: 0, in_progress: 0, na: 0 };
+  const visibleVessels = new Set();
+  const visibleZones = new Set();
+
+  rows.forEach(row => {
+    total++;
+    const matchVessel = vesselFilter === 'all' || row.dataset.vessel === vesselFilter;
+    const matchZone = zoneFilter === 'all' || row.dataset.zoneName === zoneFilter;
+    const matchCat = catFilter === 'all' || row.dataset.category === catFilter;
+    const matchStatus = statusFilter === 'all' || row.dataset.status === statusFilter;
+    const updater = row.dataset.updater;
+    const matchUpdater = updaterFilter === 'all' ||
+      (updaterFilter === 'none' && !updater) ||
+      updater === updaterFilter;
+
+    const visible = matchVessel && matchZone && matchCat && matchStatus && matchUpdater;
+    row.style.display = visible ? '' : 'none';
+
+    if (visible) {
+      shown++;
+      filteredCounts[row.dataset.status]++;
+      visibleVessels.add(row.dataset.vessel);
+      visibleZones.add(row.dataset.vessel + '|' + row.dataset.zoneName);
+    }
+  });
+
+  // Show/hide vessel blocks
+  vesselBlocks.forEach(block => {
+    const vid = block.dataset.vesselId;
+    block.style.display = (vesselFilter === 'all' || vid === vesselFilter) && visibleVessels.has(vid) ? '' : 'none';
+  });
+
+  // Show/hide zone sections
+  zoneSections.forEach(section => {
+    const vid = section.dataset.vesselId;
+    const zn = section.dataset.zoneName;
+    const key = vid + '|' + zn;
+    section.style.display = visibleZones.has(key) ? '' : 'none';
+  });
+
+  // Show/hide category sub-sections
+  categorySections.forEach(catSection => {
+    const cat = catSection.dataset.category;
+    const matchCat = catFilter === 'all' || cat === catFilter;
+    let hasVisible = false;
+    catSection.querySelectorAll('.checkpoint-row').forEach(r => {
+      if (r.style.display !== 'none') hasVisible = true;
+    });
+    catSection.style.display = (matchCat && hasVisible) ? '' : 'none';
+  });
+
+  // Show/hide vessel summary rows
+  vesselSummaryRows.forEach(row => {
+    const vid = row.dataset.vesselId;
+    row.style.display = (vesselFilter === 'all' || vid === vesselFilter) ? '' : 'none';
+  });
+
+  // Update stats
+  const filteredTotal = Object.values(filteredCounts).reduce((a, b) => a + b, 0);
+  document.getElementById('stat-vessels').textContent = visibleVessels.size;
+  document.getElementById('stat-total').textContent = filteredTotal;
+  document.getElementById('stat-pass').textContent = filteredCounts.pass;
+  document.getElementById('stat-fail').textContent = filteredCounts.fail;
+  document.getElementById('stat-ip').textContent = filteredCounts.in_progress;
+  document.getElementById('stat-pending').textContent = filteredCounts.pending;
+  const pct = filteredTotal > 0 ? Math.round((filteredCounts.pass / filteredTotal) * 100) : 0;
+  document.getElementById('stat-pct').textContent = pct + '%';
+
+  // Update grand totals row
+  document.getElementById('grandPass').textContent = filteredCounts.pass;
+  document.getElementById('grandFail').textContent = filteredCounts.fail;
+  document.getElementById('grandIp').textContent = filteredCounts.in_progress;
+  document.getElementById('grandPending').textContent = filteredCounts.pending;
+  document.getElementById('grandNa').textContent = filteredCounts.na || 0;
+  document.getElementById('grandAll').textContent = filteredTotal;
+  document.getElementById('grandProgressBar').style.width = pct + '%';
+  document.getElementById('grandProgressPct').textContent = pct + '%';
+
+  // Filter results message
+  const resultsDiv = document.getElementById('filterResults');
+  const isFiltered = vesselFilter !== 'all' || zoneFilter !== 'all' || catFilter !== 'all' || statusFilter !== 'all' || updaterFilter !== 'all';
+  if (isFiltered) {
+    resultsDiv.innerHTML = 'Showing <strong>' + shown + '</strong> of <strong>' + total + '</strong> checkpoints across <strong>' + visibleVessels.size + '</strong> vessel(s)';
+    resultsDiv.style.display = '';
+  } else {
+    resultsDiv.style.display = 'none';
+  }
+}
+
+function resetFilters() {
+  document.getElementById('filter-vessel').value = 'all';
+  document.getElementById('filter-zone').value = 'all';
+  document.getElementById('filter-category').value = 'all';
+  document.getElementById('filter-status').value = 'all';
+  document.getElementById('filter-updater').value = 'all';
+  applyFilters();
+}
+</script>

@@ -1,0 +1,81 @@
+<div class="page-header">
+  <h1>User Management</h1>
+</div>
+
+<!-- Add User -->
+<div class="card" style="max-width: 600px; margin-bottom: 2rem;">
+  <h3>Add New User</h3>
+  <form method="POST" action="/admin/users">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="username">Username *</label>
+        <input type="text" id="username" name="username" required>
+      </div>
+      <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input type="text" id="full_name" name="full_name">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="password">Password *</label>
+        <input type="password" id="password" name="password" required minlength="6">
+      </div>
+      <div class="form-group">
+        <label for="role">Role *</label>
+        <select id="role" name="role" required>
+          <option value="inspector">Inspector</option>
+          <option value="viewer">Viewer</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">Create User</button>
+  </form>
+</div>
+
+<!-- Users List -->
+<h2>All Users (<%= users.length %>)</h2>
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Username</th>
+      <th>Full Name</th>
+      <th>Role</th>
+      <th>Created</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% for (const u of users) { %>
+      <tr>
+        <td><strong><%= u.username %></strong></td>
+        <td><%= u.full_name || '-' %></td>
+        <td><span class="user-badge <%= u.role %>"><%= u.role %></span></td>
+        <td><%= new Date(u.created_at).toLocaleDateString() %></td>
+        <td>
+          <button class="btn btn-sm" onclick="toggleEdit(<%= u.id %>)">Edit</button>
+          <% if (u.id !== user.id) { %>
+            <form method="POST" action="/admin/users/<%= u.id %>/delete" style="display:inline" onsubmit="return confirm('Delete user <%= u.username %>?')">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+          <% } %>
+        </td>
+      </tr>
+      <tr id="edit-<%= u.id %>" class="edit-row" style="display:none">
+        <td colspan="5">
+          <form method="POST" action="/admin/users/<%= u.id %>/update" class="inline-form">
+            <input type="text" name="full_name" value="<%= u.full_name || '' %>" placeholder="Full Name">
+            <select name="role">
+              <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>Admin</option>
+              <option value="inspector" <%= u.role === 'inspector' ? 'selected' : '' %>>Inspector</option>
+              <option value="viewer" <%= u.role === 'viewer' ? 'selected' : '' %>>Viewer</option>
+            </select>
+            <input type="password" name="password" placeholder="New password (leave blank to keep)">
+            <button type="submit" class="btn btn-sm btn-primary">Save</button>
+          </form>
+        </td>
+      </tr>
+    <% } %>
+  </tbody>
+</table>

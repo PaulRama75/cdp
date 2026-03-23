@@ -1,0 +1,283 @@
+<div class="page-header">
+  <div>
+    <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <h1 style="margin:0;"><%= zone.name %></h1>
+      <% if (siblings && siblings.length > 1) { %>
+        <div class="dropdown" style="position:relative;display:inline-block;">
+          <button class="btn btn-sm btn-primary dropdown-toggle" onclick="this.nextElementSibling.classList.toggle('show')">
+            Switch Sub-Section &#9662;
+          </button>
+          <div class="dropdown-menu" style="left:0;right:auto;">
+            <% for (const sib of siblings) { %>
+              <a href="/zones/<%= sib.id %>" class="dropdown-item <%= sib.id === zone.id ? 'active' : '' %>">
+                <%= sib.name %> <%= sib.id === zone.id ? '(current)' : '' %>
+              </a>
+            <% } %>
+          </div>
+        </div>
+      <% } %>
+    </div>
+    <p class="text-muted">Vessel: <a href="/vessels/<%= zone.vessel_id %>"><%= zone.vessel_name %></a><% if (zone.parent_name) { %> &rsaquo; <%= zone.parent_name %><% } %></p>
+  </div>
+  <div class="header-actions">
+    <a href="/vessels/<%= zone.vessel_id %>" class="btn btn-outline">Back to Vessel</a>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+    <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <% if (zone.pdf_path) { %>
+        <%
+          const ext = zone.pdf_path.split('.').pop().toLowerCase();
+          const isImage = ['png','jpg','jpeg','gif','webp','bmp','tiff'].includes(ext);
+        %>
+        <% if (isImage) { %>
+          <button class="btn btn-sm btn-primary" onclick="document.getElementById('imageModal').style.display='flex'">View Image</button>
+        <% } else { %>
+          <a href="/uploads/<%= zone.pdf_path %>" target="_blank" class="btn btn-sm btn-primary">View PDF</a>
+        <% } %>
+        <a href="/uploads/<%= zone.pdf_path %>" download class="btn btn-sm btn-outline">Download</a>
+        <% if (user.role === 'admin') { %>
+          <form method="POST" action="/zones/<%= zone.id %>/delete-pdf" style="display:inline;">
+            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Remove attached file?')">Remove</button>
+          </form>
+        <% } %>
+      <% } else { %>
+        <span class="text-sm text-muted">No file attached</span>
+      <% } %>
+    </div>
+    <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+      <% if (user.role !== 'viewer') { %>
+        <form method="POST" action="/zones/<%= zone.id %>/upload-pdf" enctype="multipart/form-data" style="display:flex; gap:0.4rem; align-items:center;">
+          <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.bmp,.tiff" required style="max-width:200px; font-size:12px;">
+          <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+        </form>
+      <% } %>
+      <a href="/zones/<%= zone.id %>/download-pdf" class="btn btn-sm btn-outline">Download Report</a>
+    </div>
+  </div>
+  <% if (zone.pdf_path) { %>
+    <%
+      const fileExt = zone.pdf_path.split('.').pop().toLowerCase();
+      const isImg = ['png','jpg','jpeg','gif','webp','bmp'].includes(fileExt);
+    %>
+    <% if (isImg) { %>
+      <!-- Image Modal -->
+      <div id="imageModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.92); z-index:9999; justify-content:center; align-items:center; cursor:pointer;">
+        <div style="position:relative; width:95vw; height:95vh; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+          <button onclick="document.getElementById('imageModal').style.display='none'" style="position:absolute; top:10px; right:10px; background:var(--danger); color:white; border:none; border-radius:50%; width:40px; height:40px; font-size:24px; cursor:pointer; z-index:10; display:flex; align-items:center; justify-content:center;">&times;</button>
+          <img src="/uploads/<%= zone.pdf_path %>" alt="<%= zone.name %>" style="max-width:95vw; max-height:85vh; object-fit:contain; border-radius:8px; box-shadow:0 8px 32px rgba(0,0,0,0.5);">
+          <div style="text-align:center; margin-top:1rem;">
+            <span style="color:white; font-size:16px; font-weight:600;"><%= zone.name %></span>
+            <a href="/uploads/<%= zone.pdf_path %>" download style="color:var(--primary-light); margin-left:1.5rem; font-size:14px;">Download</a>
+          </div>
+        </div>
+      </div>
+    <% } %>
+  <% } %>
+</div>
+
+<% if (zone.vessel_pdf_path) { %>
+<div class="card" style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+  <span class="text-sm" style="font-weight:600;">Vessel Document:</span>
+  <a href="/uploads/<%= zone.vessel_pdf_path %>" target="_blank" class="btn btn-sm btn-primary">View Vessel PDF</a>
+  <a href="/uploads/<%= zone.vessel_pdf_path %>" download class="btn btn-sm btn-outline">Download</a>
+  <span class="text-sm text-muted"><%= zone.vessel_name %></span>
+</div>
+<% } %>
+
+<% if (user.role !== 'viewer') { %>
+<form method="POST" action="/zones/<%= zone.id %>/update">
+<% } %>
+
+  <!-- Internal NDE -->
+  <div class="card section-card">
+    <div class="section-header internal">
+      <h2>Internal NDE</h2>
+      <span class="text-sm">Inspections on the inside surface of the vessel</span>
+    </div>
+    <table class="checkpoint-table">
+      <thead>
+        <tr>
+          <th>Checkpoint</th>
+          <th>Status</th>
+          <th>Notes</th>
+          <th>Last Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const cp of grouped.internal) { %>
+        <tr>
+          <td class="cp-name"><%= cp.name %></td>
+          <td>
+            <% if (user.role !== 'viewer') { %>
+              <select name="status_<%= cp.id %>" class="status-select status-<%= cp.status %>">
+                <option value="pending" <%= cp.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                <option value="in_progress" <%= cp.status === 'in_progress' ? 'selected' : '' %>>In Progress</option>
+                <option value="pass" <%= cp.status === 'pass' ? 'selected' : '' %>>Pass</option>
+                <option value="fail" <%= cp.status === 'fail' ? 'selected' : '' %>>Fail</option>
+                <option value="na" <%= cp.status === 'na' ? 'selected' : '' %>>N/A</option>
+              </select>
+            <% } else { %>
+              <span class="status-badge status-<%= cp.status %>"><%= cp.status.toUpperCase() %></span>
+            <% } %>
+          </td>
+          <td>
+            <% if (user.role !== 'viewer') { %>
+              <input type="text" name="notes_<%= cp.id %>" value="<%= cp.notes || '' %>" placeholder="Add notes..." class="notes-input">
+            <% } else { %>
+              <%= cp.notes || '-' %>
+            <% } %>
+          </td>
+          <td class="text-sm text-muted">
+            <% if (cp.updated_at) { %>
+              <%= cp.updated_by_name || 'Unknown' %><br>
+              <%= new Date(cp.updated_at).toLocaleString() %>
+            <% } else { %>
+              -
+            <% } %>
+          </td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- External NDE -->
+  <div class="card section-card">
+    <div class="section-header external">
+      <h2>External NDE</h2>
+      <span class="text-sm">Inspections on the outside surface of the vessel</span>
+    </div>
+    <table class="checkpoint-table">
+      <thead>
+        <tr>
+          <th>Checkpoint</th>
+          <th>Status</th>
+          <th>Notes</th>
+          <th>Last Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const cp of grouped.external) { %>
+        <tr>
+          <td class="cp-name"><%= cp.name %></td>
+          <td>
+            <% if (user.role !== 'viewer') { %>
+              <select name="status_<%= cp.id %>" class="status-select status-<%= cp.status %>">
+                <option value="pending" <%= cp.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                <option value="in_progress" <%= cp.status === 'in_progress' ? 'selected' : '' %>>In Progress</option>
+                <option value="pass" <%= cp.status === 'pass' ? 'selected' : '' %>>Pass</option>
+                <option value="fail" <%= cp.status === 'fail' ? 'selected' : '' %>>Fail</option>
+                <option value="na" <%= cp.status === 'na' ? 'selected' : '' %>>N/A</option>
+              </select>
+            <% } else { %>
+              <span class="status-badge status-<%= cp.status %>"><%= cp.status.toUpperCase() %></span>
+            <% } %>
+          </td>
+          <td>
+            <% if (user.role !== 'viewer') { %>
+              <input type="text" name="notes_<%= cp.id %>" value="<%= cp.notes || '' %>" placeholder="Add notes..." class="notes-input">
+            <% } else { %>
+              <%= cp.notes || '-' %>
+            <% } %>
+          </td>
+          <td class="text-sm text-muted">
+            <% if (cp.updated_at) { %>
+              <%= cp.updated_by_name || 'Unknown' %><br>
+              <%= new Date(cp.updated_at).toLocaleString() %>
+            <% } else { %>
+              -
+            <% } %>
+          </td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Repairs -->
+  <div class="card section-card">
+    <div class="section-header repairs">
+      <h2>Repairs</h2>
+      <span class="text-sm">Document weld repair areas</span>
+    </div>
+    <table class="checkpoint-table">
+      <thead>
+        <tr>
+          <th>Checkpoint</th>
+          <th>Status</th>
+          <th>Notes</th>
+          <th>Last Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const cp of grouped.repairs) { %>
+        <tr>
+          <td class="cp-name"><%= cp.name %></td>
+          <td>
+            <% if (user.role !== 'viewer') { %>
+              <select name="status_<%= cp.id %>" class="status-select status-<%= cp.status %>">
+                <option value="pending" <%= cp.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                <option value="in_progress" <%= cp.status === 'in_progress' ? 'selected' : '' %>>In Progress</option>
+                <option value="pass" <%= cp.status === 'pass' ? 'selected' : '' %>>Pass</option>
+                <option value="fail" <%= cp.status === 'fail' ? 'selected' : '' %>>Fail</option>
+                <option value="na" <%= cp.status === 'na' ? 'selected' : '' %>>N/A</option>
+              </select>
+            <% } else { %>
+              <span class="status-badge status-<%= cp.status %>"><%= cp.status.toUpperCase() %></span>
+            <% } %>
+          </td>
+          <td>
+            <% if (user.role !== 'viewer') { %>
+              <input type="text" name="notes_<%= cp.id %>" value="<%= cp.notes || '' %>" placeholder="Add notes..." class="notes-input">
+            <% } else { %>
+              <%= cp.notes || '-' %>
+            <% } %>
+          </td>
+          <td class="text-sm text-muted">
+            <% if (cp.updated_at) { %>
+              <%= cp.updated_by_name || 'Unknown' %><br>
+              <%= new Date(cp.updated_at).toLocaleString() %>
+            <% } else { %>
+              -
+            <% } %>
+          </td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+
+<% if (user.role !== 'viewer') { %>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary btn-lg">Save All Changes</button>
+    <a href="/vessels/<%= zone.vessel_id %>" class="btn btn-outline">Cancel</a>
+  </div>
+</form>
+
+<div class="card" style="margin-top:1rem; border: 2px solid <%= zone.is_finalized ? 'var(--success)' : 'var(--warning)' %>;">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <strong><%= zone.is_finalized ? 'Finalized' : 'Not Finalized' %></strong>
+      <p class="text-sm text-muted" style="margin-top:0.2rem;">
+        <% if (zone.is_finalized) { %>
+          All N/A checkpoints count as complete in reports.
+        <% } else { %>
+          Click "Final Save" to mark this section as complete. N/A checkpoints will count as done.
+        <% } %>
+      </p>
+    </div>
+    <% if (zone.is_finalized) { %>
+      <form method="POST" action="/zones/<%= zone.id %>/unfinalize">
+        <button type="submit" class="btn btn-sm btn-outline" onclick="return confirm('Reopen this section? N/A will no longer count as complete.')">Reopen</button>
+      </form>
+    <% } else { %>
+      <form method="POST" action="/zones/<%= zone.id %>/finalize">
+        <button type="submit" class="btn btn-primary btn-lg" onclick="return confirm('Finalize this section? All N/A checkpoints will count as complete.')">Final Save</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+<% } %>

@@ -1,0 +1,367 @@
+<div class="page-header">
+  <div>
+    <h1>Analytics: <%= vessel.name %></h1>
+    <p class="text-muted">Combined inspection data and graph view</p>
+  </div>
+  <div class="header-actions">
+    <a href="/vessels/<%= vessel.id %>/pdf-view" class="btn btn-primary">PDF Highlight View</a>
+    <a href="/vessels/<%= vessel.id %>/annotated-pdf" class="btn btn-primary">Download Annotated PDF</a>
+    <a href="/vessels/<%= vessel.id %>" class="btn btn-outline">Back to Vessel</a>
+  </div>
+</div>
+
+<!-- Summary Stats -->
+<div class="stats-row">
+  <div class="stat-card stat-total">
+    <div class="stat-value"><%= totalCheckpoints %></div>
+    <div class="stat-label">Total Checkpoints</div>
+  </div>
+  <div class="stat-card stat-pass">
+    <div class="stat-value"><%= totalsRaw.pass %></div>
+    <div class="stat-label">Passed</div>
+  </div>
+  <div class="stat-card stat-fail">
+    <div class="stat-value"><%= totalsRaw.fail %></div>
+    <div class="stat-label">Failed</div>
+  </div>
+  <div class="stat-card stat-progress">
+    <div class="stat-value"><%= totalsRaw.in_progress %></div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat-card stat-pending">
+    <div class="stat-value"><%= totalsRaw.pending %></div>
+    <div class="stat-label">Pending</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" style="color: var(--primary-light);"><%= totalCheckpoints > 0 ? Math.round((totalsRaw.pass / totalCheckpoints) * 100) : 0 %>%</div>
+    <div class="stat-label">Completion</div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="chart-grid">
+  <div class="chart-card">
+    <div class="chart-card-header">
+      <h3>Overall Status Distribution</h3>
+      <button class="btn btn-sm toggle-view-btn" onclick="toggleView('overall')">Show Table</button>
+    </div>
+    <div id="overall-chart"><canvas id="overallPieChart"></canvas></div>
+    <div id="overall-table" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>Status</th><th style="text-align:center">Count</th><th style="text-align:center">Percentage</th></tr></thead>
+        <tbody id="overall-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-header">
+      <h3>Status by Inspection Category</h3>
+      <button class="btn btn-sm toggle-view-btn" onclick="toggleView('category')">Show Table</button>
+    </div>
+    <div id="category-chart"><canvas id="categoryChart"></canvas></div>
+    <div id="category-table" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>Category</th><th style="text-align:center">Pass</th><th style="text-align:center">Fail</th><th style="text-align:center">In Progress</th><th style="text-align:center">Pending</th><th style="text-align:center">N/A</th><th style="text-align:center">Total</th></tr></thead>
+        <tbody id="category-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-card full-width">
+    <div class="chart-card-header">
+      <h3>Zone-by-Zone Breakdown</h3>
+      <button class="btn btn-sm toggle-view-btn" onclick="toggleView('zonebar')">Show Table</button>
+    </div>
+    <div id="zonebar-chart"><canvas id="zoneBarChart"></canvas></div>
+    <div id="zonebar-table" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>Zone</th><th style="text-align:center">Pass</th><th style="text-align:center">Fail</th><th style="text-align:center">In Progress</th><th style="text-align:center">Pending</th><th style="text-align:center">N/A</th><th style="text-align:center">Total</th></tr></thead>
+        <tbody id="zonebar-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-header">
+      <h3>Pass Rate by Zone</h3>
+      <button class="btn btn-sm toggle-view-btn" onclick="toggleView('passrate')">Show Table</button>
+    </div>
+    <div id="passrate-chart"><canvas id="zonePassRateChart"></canvas></div>
+    <div id="passrate-table" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>Zone</th><th style="text-align:center">Pass</th><th style="text-align:center">Total</th><th style="text-align:center">Pass Rate</th></tr></thead>
+        <tbody id="passrate-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-header">
+      <h3>Category Completion</h3>
+      <button class="btn btn-sm toggle-view-btn" onclick="toggleView('catdonut')">Show Table</button>
+    </div>
+    <div id="catdonut-chart"><canvas id="categoryDonutChart"></canvas></div>
+    <div id="catdonut-table" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>Category</th><th style="text-align:center">Pass</th><th style="text-align:center">Total</th><th style="text-align:center">Completion</th></tr></thead>
+        <tbody id="catdonut-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="card" style="margin-top: 1rem;">
+  <h3 style="margin-bottom: 1rem;">Recent Inspection Activity</h3>
+  <% if (recentActivity.length === 0) { %>
+    <p class="text-muted">No inspection updates yet.</p>
+  <% } else { %>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Zone</th>
+          <th>Checkpoint</th>
+          <th>Status</th>
+          <th>Notes</th>
+          <th>Updated By</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const a of recentActivity) { %>
+          <tr>
+            <td><strong><%= a.zone_name %></strong></td>
+            <td><%= a.checkpoint_name %></td>
+            <td><span class="status-badge status-<%= a.status %>"><%= a.status.toUpperCase() %></span></td>
+            <td><%= a.notes || '-' %></td>
+            <td><%= a.updated_by_name || '-' %></td>
+            <td class="text-sm"><%= a.updated_at ? new Date(a.updated_at).toLocaleString() : '-' %></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  <% } %>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const zoneData = <%- zoneData %>;
+  const totals = <%- totals %>;
+  const categoryTotals = <%- categoryTotals %>;
+
+  const COLORS = {
+    pass: '#27AE60',
+    fail: '#E74C3C',
+    pending: '#BDC3C7',
+    in_progress: '#F39C12',
+    na: '#95A5A6'
+  };
+
+  const LABELS = {
+    pass: 'Pass',
+    fail: 'Fail',
+    pending: 'Pending',
+    in_progress: 'In Progress',
+    na: 'N/A'
+  };
+
+  // 1. Overall Pie Chart
+  new Chart(document.getElementById('overallPieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(totals).map(k => LABELS[k]),
+      datasets: [{
+        data: Object.values(totals),
+        backgroundColor: Object.keys(totals).map(k => COLORS[k]),
+        borderWidth: 2,
+        borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom' }
+      }
+    }
+  });
+
+  // 2. Category Stacked Bar
+  const categories = ['internal', 'external', 'repairs'];
+  const catLabels = { internal: 'Internal NDE', external: 'External NDE', repairs: 'Repairs' };
+
+  new Chart(document.getElementById('categoryChart'), {
+    type: 'bar',
+    data: {
+      labels: categories.map(c => catLabels[c]),
+      datasets: Object.keys(COLORS).map(status => ({
+        label: LABELS[status],
+        data: categories.map(c => categoryTotals[c][status]),
+        backgroundColor: COLORS[status]
+      }))
+    },
+    options: {
+      responsive: true,
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+
+  // 3. Zone-by-Zone Stacked Bar
+  new Chart(document.getElementById('zoneBarChart'), {
+    type: 'bar',
+    data: {
+      labels: zoneData.map(z => z.name),
+      datasets: Object.keys(COLORS).map(status => ({
+        label: LABELS[status],
+        data: zoneData.map(z => z[status]),
+        backgroundColor: COLORS[status]
+      }))
+    },
+    options: {
+      responsive: true,
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+
+  // 4. Pass Rate by Zone (horizontal bar)
+  new Chart(document.getElementById('zonePassRateChart'), {
+    type: 'bar',
+    data: {
+      labels: zoneData.map(z => z.name),
+      datasets: [{
+        label: 'Pass Rate %',
+        data: zoneData.map(z => z.total > 0 ? Math.round((z.pass / z.total) * 100) : 0),
+        backgroundColor: zoneData.map(z => {
+          const rate = z.total > 0 ? (z.pass / z.total) * 100 : 0;
+          return rate >= 75 ? COLORS.pass : rate >= 50 ? COLORS.in_progress : rate > 0 ? '#E67E22' : COLORS.pending;
+        }),
+        borderRadius: 4
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      scales: { x: { beginAtZero: true, max: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // Toggle graph/table view
+  function toggleView(id) {
+    const chart = document.getElementById(id + '-chart');
+    const table = document.getElementById(id + '-table');
+    const btn = chart.parentElement.querySelector('.toggle-view-btn');
+    if (table.style.display === 'none') {
+      chart.style.display = 'none';
+      table.style.display = '';
+      btn.textContent = 'Show Graph';
+    } else {
+      chart.style.display = '';
+      table.style.display = 'none';
+      btn.textContent = 'Show Table';
+    }
+  }
+
+  // Populate tables
+  // Overall status table
+  (function() {
+    const total = Object.values(totals).reduce((a, b) => a + b, 0);
+    let html = '';
+    for (const [k, v] of Object.entries(totals)) {
+      const pct = total > 0 ? Math.round((v / total) * 100) : 0;
+      html += '<tr><td><span class="status-badge status-' + k + '">' + LABELS[k] + '</span></td><td style="text-align:center">' + v + '</td><td style="text-align:center">' + pct + '%</td></tr>';
+    }
+    html += '<tr style="font-weight:700;border-top:2px solid var(--gray-200);"><td>Total</td><td style="text-align:center">' + total + '</td><td style="text-align:center">100%</td></tr>';
+    document.getElementById('overall-table-body').innerHTML = html;
+  })();
+
+  // Category status table
+  (function() {
+    const catLabelsMap = { internal: 'Internal NDE', external: 'External NDE', repairs: 'Repairs' };
+    let html = '';
+    for (const c of ['internal', 'external', 'repairs']) {
+      const ct = categoryTotals[c];
+      html += '<tr><td><strong>' + catLabelsMap[c] + '</strong></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-pass">' + ct.pass + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-fail">' + ct.fail + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-in_progress">' + ct.in_progress + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-pending">' + ct.pending + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-na">' + ct.na + '</span></td>';
+      html += '<td style="text-align:center"><strong>' + ct.total + '</strong></td></tr>';
+    }
+    document.getElementById('category-table-body').innerHTML = html;
+  })();
+
+  // Zone breakdown table
+  (function() {
+    let html = '';
+    for (const z of zoneData) {
+      html += '<tr><td><strong>' + z.name + '</strong></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-pass">' + z.pass + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-fail">' + z.fail + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-in_progress">' + z.in_progress + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-pending">' + z.pending + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-na">' + z.na + '</span></td>';
+      html += '<td style="text-align:center"><strong>' + z.total + '</strong></td></tr>';
+    }
+    document.getElementById('zonebar-table-body').innerHTML = html;
+  })();
+
+  // Pass rate table
+  (function() {
+    let html = '';
+    for (const z of zoneData) {
+      const rate = z.total > 0 ? Math.round((z.pass / z.total) * 100) : 0;
+      html += '<tr><td><strong>' + z.name + '</strong></td>';
+      html += '<td style="text-align:center">' + z.pass + '</td>';
+      html += '<td style="text-align:center">' + z.total + '</td>';
+      html += '<td style="text-align:center"><strong>' + rate + '%</strong></td></tr>';
+    }
+    document.getElementById('passrate-table-body').innerHTML = html;
+  })();
+
+  // Category completion table
+  (function() {
+    const catLabelsMap = { internal: 'Internal NDE', external: 'External NDE', repairs: 'Repairs' };
+    let html = '';
+    for (const c of ['internal', 'external', 'repairs']) {
+      const ct = categoryTotals[c];
+      const pct = ct.total > 0 ? Math.round((ct.pass / ct.total) * 100) : 0;
+      html += '<tr><td><strong>' + catLabelsMap[c] + '</strong></td>';
+      html += '<td style="text-align:center">' + ct.pass + '</td>';
+      html += '<td style="text-align:center">' + ct.total + '</td>';
+      html += '<td style="text-align:center"><strong>' + pct + '%</strong></td></tr>';
+    }
+    document.getElementById('catdonut-table-body').innerHTML = html;
+  })();
+
+  // 5. Category Completion Donut
+  new Chart(document.getElementById('categoryDonutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: categories.map(c => catLabels[c]),
+      datasets: [{
+        data: categories.map(c => categoryTotals[c].total > 0
+          ? Math.round((categoryTotals[c].pass / categoryTotals[c].total) * 100) : 0),
+        backgroundColor: ['#3498DB', '#27AE60', '#E74C3C'],
+        borderWidth: 2,
+        borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              return ctx.label + ': ' + ctx.parsed + '% complete';
+            }
+          }
+        }
+      }
+    }
+  });
+</script>

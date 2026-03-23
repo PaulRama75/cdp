@@ -1,0 +1,101 @@
+<div class="page-header">
+  <h1>Report Schedules</h1>
+</div>
+
+<!-- Add Schedule -->
+<div class="card" style="max-width: 700px; margin-bottom: 2rem;">
+  <h3>Create Schedule</h3>
+  <form method="POST" action="/admin/schedules">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="vessel_id">Vessel *</label>
+        <select name="vessel_id" id="vessel_id" required>
+          <option value="">Select vessel...</option>
+          <% for (const v of vessels) { %>
+            <option value="<%= v.id %>"><%= v.name %></option>
+          <% } %>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="format">Export Format *</label>
+        <select name="format" id="format" required>
+          <option value="excel">Excel (.xlsx)</option>
+          <option value="word">Word (.docx)</option>
+          <option value="both">Both</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="cron_expression">Schedule (Cron Expression) *</label>
+      <select name="cron_expression" id="cron_expression">
+        <option value="0 */12 * * *">Every 12 hours</option>
+        <option value="0 6 * * *">Daily at 6:00 AM</option>
+        <option value="0 18 * * *">Daily at 6:00 PM</option>
+        <option value="0 6,18 * * *">Twice daily (6 AM & 6 PM)</option>
+        <option value="0 8 * * 1-5">Weekdays at 8:00 AM</option>
+        <option value="0 */6 * * *">Every 6 hours</option>
+        <option value="0 0 * * *">Daily at midnight</option>
+      </select>
+      <small class="text-muted">Select a preset schedule for automatic report generation</small>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Create Schedule</button>
+  </form>
+</div>
+
+<!-- Schedules List -->
+<h2>Active Schedules</h2>
+<% if (schedules.length === 0) { %>
+  <div class="empty-state">
+    <p>No schedules configured. Create one above to auto-generate reports.</p>
+  </div>
+<% } else { %>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Vessel</th>
+        <th>Schedule</th>
+        <th>Format</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% const cronLabels = {
+        '0 */12 * * *': 'Every 12 hours',
+        '0 6 * * *': 'Daily at 6 AM',
+        '0 18 * * *': 'Daily at 6 PM',
+        '0 6,18 * * *': 'Twice daily',
+        '0 8 * * 1-5': 'Weekdays 8 AM',
+        '0 */6 * * *': 'Every 6 hours',
+        '0 0 * * *': 'Daily midnight'
+      }; %>
+      <% for (const s of schedules) { %>
+        <tr>
+          <td><%= s.vessel_name %></td>
+          <td>
+            <strong><%= cronLabels[s.cron_expression] || s.cron_expression %></strong>
+            <br><small class="text-muted"><%= s.cron_expression %></small>
+          </td>
+          <td>
+            <span class="badge"><%= s.format.toUpperCase() %></span>
+          </td>
+          <td>
+            <span class="status-badge status-<%= s.is_active ? 'pass' : 'pending' %>">
+              <%= s.is_active ? 'ACTIVE' : 'PAUSED' %>
+            </span>
+          </td>
+          <td>
+            <form method="POST" action="/admin/schedules/<%= s.id %>/toggle" style="display:inline">
+              <button type="submit" class="btn btn-sm"><%= s.is_active ? 'Pause' : 'Activate' %></button>
+            </form>
+            <form method="POST" action="/admin/schedules/<%= s.id %>/delete" style="display:inline" onsubmit="return confirm('Delete this schedule?')">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
+<% } %>

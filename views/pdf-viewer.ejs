@@ -1,0 +1,309 @@
+<div class="page-header">
+  <div>
+    <h1>PDF Inspection View</h1>
+    <p class="text-muted"><%= vessel.name %></p>
+  </div>
+  <div class="header-actions">
+    <a href="/vessels/<%= vessel.id %>/annotated-pdf" class="btn btn-primary">Download Annotated PDF</a>
+    <a href="/vessels/<%= vessel.id %>" class="btn btn-outline">Back to Vessel</a>
+  </div>
+</div>
+
+<% if (vessel.pdf_path) { %>
+
+<!-- Legend bar -->
+<div class="card" style="display:flex; align-items:center; gap:1.5rem; flex-wrap:wrap; padding:0.6rem 1rem;">
+  <span style="font-weight:600; font-size:14px;">Zone Status:</span>
+  <span style="display:flex;align-items:center;gap:4px;"><span style="width:16px;height:16px;border-radius:3px;background:rgba(39,174,96,0.5);display:inline-block;border:2px solid #27AE60;"></span> Complete</span>
+  <span style="display:flex;align-items:center;gap:4px;"><span style="width:16px;height:16px;border-radius:3px;background:rgba(243,156,18,0.4);display:inline-block;border:2px solid #F39C12;"></span> In Progress</span>
+  <span style="display:flex;align-items:center;gap:4px;"><span style="width:16px;height:16px;border-radius:3px;background:rgba(231,76,60,0.4);display:inline-block;border:2px solid #E74C3C;"></span> Has Failures</span>
+  <span style="display:flex;align-items:center;gap:4px;"><span style="width:16px;height:16px;border-radius:3px;background:rgba(189,195,199,0.3);display:inline-block;border:2px solid #BDC3C7;"></span> Pending</span>
+</div>
+
+<div class="pdf-display-panel" style="position:relative;">
+  <div class="pdf-container" id="pdfContainer" style="position:relative;">
+    <canvas id="pdfCanvas"></canvas>
+    <canvas id="overlayCanvas" style="position:absolute; top:0; left:0; pointer-events:none;"></canvas>
+    <div id="zoneLabels" style="position:absolute; top:0; left:0; pointer-events:none; width:100%; height:100%;"></div>
+    <!-- Clickable overlay for zone interaction -->
+    <div id="zoneClickAreas" style="position:absolute; top:0; left:0; width:100%; height:100%;"></div>
+  </div>
+</div>
+
+<!-- Zone summary cards below PDF -->
+<h3 style="margin:1rem 0 0.5rem;">Zone Breakdown</h3>
+<div class="vessel-grid">
+  <% for (let i = 0; i < zones.length; i++) { %>
+    <% const zone = zones[i]; %>
+    <div class="card zone-card-mini" id="zone-summary-<%= i %>" style="cursor:pointer;" onclick="scrollToZone(<%= i %>)">
+      <div class="card-header">
+        <h3><%= zone.name %></h3>
+        <span class="badge badge-<%= zone.overallStatus === 'pass' ? 'success' : zone.overallStatus === 'fail' ? 'danger' : zone.progress > 0 ? 'warning' : 'default' %>">
+          <%= zone.progress %>%
+        </span>
+      </div>
+      <div class="progress-bar-container">
+        <div class="progress-bar" style="width: <%= zone.progress %>%"></div>
+      </div>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.3rem;">
+        <span class="cnt cnt-pass">Pass: <%= zone.counts.pass %></span>
+        <span class="cnt cnt-fail">Fail: <%= zone.counts.fail %></span>
+        <span class="cnt cnt-ip">IP: <%= zone.counts.in_progress %></span>
+        <span class="cnt cnt-pend">Pnd: <%= zone.counts.pending %></span>
+        <span style="font-size:0.7rem;padding:0.1rem 0.3rem;border-radius:3px;background:rgba(255,255,255,0.05);color:#888;">N/A: <%= zone.counts.na %></span>
+      </div>
+    </div>
+  <% } %>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  const zonesData = <%- zonesJson %>;
+  const pdfUrl = '/uploads/<%= vessel.pdf_path %>';
+
+  const STATUS_COLORS = {
+    pass: 'rgba(39, 174, 96, 0.35)',
+    fail: 'rgba(231, 76, 60, 0.3)',
+    in_progress: 'rgba(243, 156, 18, 0.3)',
+    pending: 'rgba(189, 195, 199, 0.15)',
+    na: 'rgba(149, 165, 166, 0.1)'
+  };
+
+  const STATUS_BORDERS = {
+    pass: '#27AE60',
+    fail: '#E74C3C',
+    in_progress: '#F39C12',
+    pending: '#BDC3C7',
+    na: '#95A5A6'
+  };
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  let canvasW = 0, canvasH = 0;
+  let textMatches = []; // {x, y, w, h, zoneIndex, label, isChild}
+
+  // Build search labels: zone names + child sub-section names
+  function buildSearchLabels() {
+    const labels = [];
+    zonesData.forEach((zone, i) => {
+      // Add zone name itself
+      labels.push({ text: zone.name, zoneIndex: i, isParent: true });
+      // Add child sub-section names
+      if (zone.childNames) {
+        zone.childNames.forEach(childName => {
+          labels.push({ text: childName, zoneIndex: i, isParent: false });
+        });
+      }
+    });
+    return labels;
+  }
+
+  function normalizeText(t) {
+    return t.replace(/[\s\-–—_.]/g, '').toUpperCase();
+  }
+
+  async function renderPdf() {
+    try {
+      const pdf = await pdfjsLib.getDocument(pdfUrl).promise;
+      const page = await pdf.getPage(1);
+
+      const container = document.getElementById('pdfContainer');
+      const containerWidth = container.clientWidth - 10;
+      const viewport = page.getViewport({ scale: 1 });
+      const scale = containerWidth / viewport.width;
+      const scaledViewport = page.getViewport({ scale });
+
+      const canvas = document.getElementById('pdfCanvas');
+      canvas.width = scaledViewport.width;
+      canvas.height = scaledViewport.height;
+      canvasW = scaledViewport.width;
+      canvasH = scaledViewport.height;
+
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport: scaledViewport }).promise;
+
+      // Extract text positions from PDF
+      const textContent = await page.getTextContent();
+      const searchLabels = buildSearchLabels();
+
+      textMatches = [];
+      for (const item of textContent.items) {
+        const itemText = item.str.trim();
+        if (!itemText) continue;
+
+        const tx = item.transform;
+        // PDF coordinates: tx[4]=x, tx[5]=y (from bottom), scale to canvas
+        const x = tx[4] * scale;
+        const y = canvasH - (tx[5] * scale);
+        const w = item.width * scale;
+        const h = (item.height || 10) * scale;
+
+        const normItem = normalizeText(itemText);
+
+        for (const label of searchLabels) {
+          const normLabel = normalizeText(label.text);
+          if (normItem === normLabel || normItem.includes(normLabel)) {
+            textMatches.push({
+              x: x,
+              y: y - h,
+              w: Math.max(w, 30),
+              h: Math.max(h, 12),
+              zoneIndex: label.zoneIndex,
+              label: label.text,
+              isParent: label.isParent
+            });
+            break;
+          }
+        }
+      }
+
+      console.log('Found', textMatches.length, 'zone labels in PDF');
+      drawOverlays();
+    } catch (err) {
+      console.error('PDF load error:', err);
+      document.getElementById('pdfContainer').innerHTML =
+        '<div class="empty-state"><p>Could not load PDF.</p></div>';
+    }
+  }
+
+  function drawOverlays() {
+    const overlayCanvas = document.getElementById('overlayCanvas');
+    overlayCanvas.width = canvasW;
+    overlayCanvas.height = canvasH;
+    const ctx = overlayCanvas.getContext('2d');
+
+    const labelsDiv = document.getElementById('zoneLabels');
+    labelsDiv.innerHTML = '';
+    labelsDiv.style.width = canvasW + 'px';
+    labelsDiv.style.height = canvasH + 'px';
+
+    const clickDiv = document.getElementById('zoneClickAreas');
+    clickDiv.innerHTML = '';
+    clickDiv.style.width = canvasW + 'px';
+    clickDiv.style.height = canvasH + 'px';
+
+    const pad = 4;
+
+    textMatches.forEach((match, mi) => {
+      const zone = zonesData[match.zoneIndex];
+      const status = zone.overallStatus;
+      const color = STATUS_COLORS[status];
+      const border = STATUS_BORDERS[status];
+
+      const x = match.x - pad;
+      const y = match.y - pad;
+      const w = match.w + pad * 2;
+      const h = match.h + pad * 2;
+
+      // Draw highlight rectangle
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+
+      // Draw border
+      ctx.strokeStyle = border;
+      ctx.lineWidth = match.isParent ? 3 : 2;
+      ctx.strokeRect(x, y, w, h);
+
+      // Small colored dot in corner for parent zones
+      if (match.isParent) {
+        ctx.fillStyle = border;
+        ctx.beginPath();
+        ctx.arc(x + 5, y + 5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Clickable area
+      const clickArea = document.createElement('div');
+      clickArea.style.cssText = 'position:absolute; left:' + x + 'px; top:' + y + 'px; width:' + w + 'px; height:' + h + 'px; cursor:pointer; border-radius:3px;';
+      clickArea.title = match.label + ' (' + zone.name + ') - ' + zone.progress + '%';
+      clickArea.addEventListener('click', () => highlightZone(match.zoneIndex));
+      clickArea.addEventListener('mouseenter', () => {
+        clickArea.style.outline = '3px solid ' + border;
+        clickArea.style.background = 'rgba(255,255,255,0.15)';
+        // Show tooltip label
+        let tip = document.getElementById('zoneTip');
+        if (!tip) {
+          tip = document.createElement('div');
+          tip.id = 'zoneTip';
+          tip.style.cssText = 'position:absolute; background:rgba(0,0,0,0.85); color:white; padding:4px 10px; border-radius:4px; font-size:12px; pointer-events:none; z-index:99; white-space:nowrap;';
+          clickDiv.appendChild(tip);
+        }
+        tip.style.display = 'block';
+        tip.style.left = (x + w + 5) + 'px';
+        tip.style.top = y + 'px';
+        tip.innerHTML = '<strong>' + match.label + '</strong> &mdash; ' + zone.name + ' <span style="color:' + border + ';">' + zone.progress + '%</span>';
+      });
+      clickArea.addEventListener('mouseleave', () => {
+        clickArea.style.outline = 'none';
+        clickArea.style.background = 'transparent';
+        const tip = document.getElementById('zoneTip');
+        if (tip) tip.style.display = 'none';
+      });
+      clickDiv.appendChild(clickArea);
+    });
+
+    // If no matches found, fall back to zone band overlay
+    if (textMatches.length === 0) {
+      console.log('No text matches found, using band overlay fallback');
+      const bandH = canvasH / zonesData.length;
+      zonesData.forEach((zone, i) => {
+        const y = i * bandH;
+        const status = zone.overallStatus;
+        ctx.fillStyle = STATUS_COLORS[status];
+        ctx.fillRect(0, y, canvasW, bandH);
+        ctx.strokeStyle = STATUS_BORDERS[status];
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, y + bandH);
+        ctx.lineTo(canvasW, y + bandH);
+        ctx.stroke();
+
+        const label = document.createElement('div');
+        label.style.cssText = 'position:absolute; left:8px; top:' + (y + 3) + 'px; background:rgba(0,0,0,0.7); color:white; padding:2px 8px; border-radius:4px; font-size:12px; font-weight:600; pointer-events:none; border-left:3px solid ' + STATUS_BORDERS[status] + ';';
+        label.innerHTML = zone.name + ' <span style="opacity:0.7;">' + zone.progress + '%</span>';
+        labelsDiv.appendChild(label);
+      });
+    }
+  }
+
+  function highlightZone(index) {
+    document.querySelectorAll('.zone-card-mini').forEach(el => el.style.outline = 'none');
+
+    const card = document.getElementById('zone-summary-' + index);
+    if (card) {
+      const status = zonesData[index].overallStatus;
+      card.style.outline = '3px solid ' + STATUS_BORDERS[status];
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // Flash matching labels on PDF
+    const overlayCanvas = document.getElementById('overlayCanvas');
+    const ctx = overlayCanvas.getContext('2d');
+    textMatches.filter(m => m.zoneIndex === index).forEach(match => {
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillRect(match.x - 4, match.y - 4, match.w + 8, match.h + 8);
+    });
+    setTimeout(() => drawOverlays(), 800);
+  }
+
+  function scrollToZone(index) {
+    // Find first match for this zone and scroll to it
+    const match = textMatches.find(m => m.zoneIndex === index);
+    if (match) {
+      const container = document.getElementById('pdfContainer');
+      container.scrollTo({ top: Math.max(0, match.y - 60), behavior: 'smooth' });
+    }
+    highlightZone(index);
+  }
+
+  renderPdf();
+</script>
+
+<% } else { %>
+<div class="card">
+  <div class="empty-state" style="padding:3rem;">
+    <h2>No PDF Uploaded</h2>
+    <p>Upload a PDF via the Setup page to enable the PDF inspection view.</p>
+  </div>
+</div>
+<% } %>

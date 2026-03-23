@@ -1,0 +1,256 @@
+<div class="page-header">
+  <div>
+    <h1>Global Analytics</h1>
+    <p class="text-muted">Combined inspection data across all <%= vesselCount %> vessel(s)</p>
+  </div>
+  <div class="header-actions">
+    <a href="/reports/all" class="btn btn-primary">All Vessels Report</a>
+    <a href="/dashboard" class="btn btn-outline">Back to Dashboard</a>
+  </div>
+</div>
+
+<!-- Summary Stats -->
+<div class="stats-row">
+  <div class="stat-card stat-total">
+    <div class="stat-value"><%= vesselCount %></div>
+    <div class="stat-label">Vessels</div>
+  </div>
+  <div class="stat-card stat-total">
+    <div class="stat-value"><%= globalTotal %></div>
+    <div class="stat-label">Total Checkpoints</div>
+  </div>
+  <div class="stat-card stat-pass">
+    <div class="stat-value"><%= globalsRaw.pass %></div>
+    <div class="stat-label">Passed</div>
+  </div>
+  <div class="stat-card stat-fail">
+    <div class="stat-value"><%= globalsRaw.fail %></div>
+    <div class="stat-label">Failed</div>
+  </div>
+  <div class="stat-card stat-progress">
+    <div class="stat-value"><%= globalsRaw.in_progress %></div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" style="color: var(--primary-light);"><%= globalTotal > 0 ? Math.round((globalsRaw.pass / globalTotal) * 100) : 0 %>%</div>
+    <div class="stat-label">Completion</div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="chart-grid">
+  <div class="chart-card">
+    <div class="chart-card-header">
+      <h3>Overall Status Distribution</h3>
+      <button class="btn btn-sm toggle-view-btn" onclick="toggleView('global')">Show Table</button>
+    </div>
+    <div id="global-chart"><canvas id="globalPieChart"></canvas></div>
+    <div id="global-table" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>Status</th><th style="text-align:center">Count</th><th style="text-align:center">Percentage</th></tr></thead>
+        <tbody id="global-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-header">
+      <h3>Pass Rate by Vessel</h3>
+      <button class="btn btn-sm toggle-view-btn" onclick="toggleView('vpassrate')">Show Table</button>
+    </div>
+    <div id="vpassrate-chart"><canvas id="vesselPassRateChart"></canvas></div>
+    <div id="vpassrate-table" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>Vessel</th><th style="text-align:center">Pass</th><th style="text-align:center">Total</th><th style="text-align:center">Pass Rate</th></tr></thead>
+        <tbody id="vpassrate-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-card full-width">
+    <div class="chart-card-header">
+      <h3>Vessel-by-Vessel Breakdown</h3>
+      <button class="btn btn-sm toggle-view-btn" onclick="toggleView('vbar')">Show Table</button>
+    </div>
+    <div id="vbar-chart"><canvas id="vesselBarChart"></canvas></div>
+    <div id="vbar-table" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>Vessel</th><th style="text-align:center">Pass</th><th style="text-align:center">Fail</th><th style="text-align:center">In Progress</th><th style="text-align:center">Pending</th><th style="text-align:center">N/A</th><th style="text-align:center">Total</th></tr></thead>
+        <tbody id="vbar-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Vessel Quick Links with PDF Options -->
+<div class="card" style="margin-top: 1.5rem;">
+  <h3 style="margin-bottom: 1rem;">Vessel PDF Highlights</h3>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Vessel</th>
+        <th style="text-align:center">Progress</th>
+        <th style="text-align:center">Actions</th>
+      </tr>
+    </thead>
+    <tbody id="vesselLinksBody"></tbody>
+  </table>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const vesselSummaries = <%- vesselSummaries %>;
+  const globalTotals = <%- globalTotals %>;
+
+  const COLORS = {
+    pass: '#27AE60',
+    fail: '#E74C3C',
+    pending: '#BDC3C7',
+    in_progress: '#F39C12',
+    na: '#95A5A6'
+  };
+
+  const LABELS = {
+    pass: 'Pass',
+    fail: 'Fail',
+    pending: 'Pending',
+    in_progress: 'In Progress',
+    na: 'N/A'
+  };
+
+  // Toggle graph/table view
+  function toggleView(id) {
+    const chart = document.getElementById(id + '-chart');
+    const table = document.getElementById(id + '-table');
+    const btn = chart.parentElement.querySelector('.toggle-view-btn');
+    if (table.style.display === 'none') {
+      chart.style.display = 'none';
+      table.style.display = '';
+      btn.textContent = 'Show Graph';
+    } else {
+      chart.style.display = '';
+      table.style.display = 'none';
+      btn.textContent = 'Show Table';
+    }
+  }
+
+  // Populate tables
+  // Global status table
+  (function() {
+    const total = Object.values(globalTotals).reduce((a, b) => a + b, 0);
+    let html = '';
+    for (const [k, v] of Object.entries(globalTotals)) {
+      const pct = total > 0 ? Math.round((v / total) * 100) : 0;
+      html += '<tr><td><span class="status-badge status-' + k + '">' + LABELS[k] + '</span></td><td style="text-align:center">' + v + '</td><td style="text-align:center">' + pct + '%</td></tr>';
+    }
+    html += '<tr style="font-weight:700;border-top:2px solid var(--gray-200);"><td>Total</td><td style="text-align:center">' + total + '</td><td style="text-align:center">100%</td></tr>';
+    document.getElementById('global-table-body').innerHTML = html;
+  })();
+
+  // Vessel pass rate table
+  (function() {
+    let html = '';
+    for (const v of vesselSummaries) {
+      const rate = v.total > 0 ? Math.round((v.pass / v.total) * 100) : 0;
+      html += '<tr><td><strong>' + v.name + '</strong></td>';
+      html += '<td style="text-align:center">' + v.pass + '</td>';
+      html += '<td style="text-align:center">' + v.total + '</td>';
+      html += '<td style="text-align:center"><strong>' + rate + '%</strong></td></tr>';
+    }
+    document.getElementById('vpassrate-table-body').innerHTML = html;
+  })();
+
+  // Vessel breakdown table
+  (function() {
+    let html = '';
+    for (const v of vesselSummaries) {
+      html += '<tr><td><strong>' + v.name + '</strong></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-pass">' + v.pass + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-fail">' + v.fail + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-in_progress">' + v.in_progress + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-pending">' + v.pending + '</span></td>';
+      html += '<td style="text-align:center"><span class="status-badge status-na">' + v.na + '</span></td>';
+      html += '<td style="text-align:center"><strong>' + v.total + '</strong></td></tr>';
+    }
+    document.getElementById('vbar-table-body').innerHTML = html;
+  })();
+
+  // Populate vessel links table
+  (function() {
+    let html = '';
+    for (const v of vesselSummaries) {
+      const rate = v.total > 0 ? Math.round((v.pass / v.total) * 100) : 0;
+      html += '<tr>';
+      html += '<td><strong><a href="/analytics/' + v.id + '">' + v.name + '</a></strong></td>';
+      html += '<td style="text-align:center">';
+      html += '<div style="display:flex;align-items:center;gap:0.5rem;justify-content:center;">';
+      html += '<div class="progress-bar-container" style="flex:1;max-width:120px;margin:0;"><div class="progress-bar" style="width:' + rate + '%"></div></div>';
+      html += '<span style="font-weight:600;">' + rate + '%</span></div></td>';
+      html += '<td style="text-align:center">';
+      html += '<a href="/vessels/' + v.id + '/pdf-view" class="btn btn-sm btn-primary">PDF Highlight View</a> ';
+      html += '<a href="/vessels/' + v.id + '/annotated-pdf" class="btn btn-sm">Download Annotated PDF</a> ';
+      html += '<a href="/analytics/' + v.id + '" class="btn btn-sm">Vessel Analytics</a>';
+      html += '</td></tr>';
+    }
+    document.getElementById('vesselLinksBody').innerHTML = html;
+  })();
+
+  // Global pie
+  new Chart(document.getElementById('globalPieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(globalTotals).map(k => LABELS[k]),
+      datasets: [{
+        data: Object.values(globalTotals),
+        backgroundColor: Object.keys(globalTotals).map(k => COLORS[k]),
+        borderWidth: 2,
+        borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+
+  // Vessel pass rate
+  new Chart(document.getElementById('vesselPassRateChart'), {
+    type: 'bar',
+    data: {
+      labels: vesselSummaries.map(v => v.name),
+      datasets: [{
+        label: 'Pass Rate %',
+        data: vesselSummaries.map(v => v.total > 0 ? Math.round((v.pass / v.total) * 100) : 0),
+        backgroundColor: vesselSummaries.map(v => {
+          const rate = v.total > 0 ? (v.pass / v.total) * 100 : 0;
+          return rate >= 75 ? COLORS.pass : rate >= 50 ? COLORS.in_progress : rate > 0 ? '#E67E22' : COLORS.pending;
+        }),
+        borderRadius: 4
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      scales: { x: { beginAtZero: true, max: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // Vessel stacked bar
+  new Chart(document.getElementById('vesselBarChart'), {
+    type: 'bar',
+    data: {
+      labels: vesselSummaries.map(v => v.name),
+      datasets: Object.keys(COLORS).map(status => ({
+        label: LABELS[status],
+        data: vesselSummaries.map(v => v[status]),
+        backgroundColor: COLORS[status]
+      }))
+    },
+    options: {
+      responsive: true,
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+</script>
